@@ -1,0 +1,95 @@
+# Fan Activator — project-level Kconfig
+#
+# Tunables for the relay activation FSM (basement ventilation fan).
+# Mirrors the pattern used by the sibling HVAC-Vibe sensor nodes
+# (see hvac-vibration-monitor/Kconfig — CONFIG_HVAC_SENSOR_NAME):
+# a single project Kconfig sourcing Kconfig.zephyr, with node identity
+# and behavior tunables defined directly here.
+
+mainmenu "Fan Activator"
+
+config FAN_NODE_NAME
+	string "Fan node name"
+	default "bsment_fan_01"
+	help
+	  Human-readable name for this node. Sent in every CoAP packet header
+	  (fan_header_t.name) so the Pi backend uses it as the stable sensor/
+	  actuator ID, exactly like CONFIG_HVAC_SENSOR_NAME on the vibration
+	  nodes — engine_thread.py identifies nodes by this field first,
+	  before falling back to Thread RLOC (unstable across rejoins).
+	  Max 15 characters (stored as 16 bytes null-padded).
+
+config FAN_SCHEDULED_RUN_MINUTES
+	int "Scheduled run duration (minutes)"
+	default 10
+	help
+	  How long the relay stays ON for the once-per-hour scheduled run,
+	  starting at the top of the hour.
+
+config FAN_TEMP_TRIGGER_DELTA_X100
+	int "Temperature override trigger delta (x100 degC)"
+	default 400
+	help
+	  Environmental override engages when current temperature exceeds
+	  the active hourly baseline by at least this much. Fixed-point,
+	  x100 (e.g. 400 = 4.00 degC).
+
+config FAN_HUMIDITY_TRIGGER_DELTA_X100
+	int "Humidity override trigger delta (x100 %RH)"
+	default 500
+	help
+	  Environmental override engages when current humidity exceeds the
+	  active hourly baseline by at least this much. Fixed-point, x100
+	  (e.g. 500 = 5.00 %RH).
+
+config FAN_TEMP_RELEASE_DELTA_X100
+	int "Temperature override release margin (x100 degC)"
+	default 300
+	help
+	  Override releases once the temperature delta over baseline drops
+	  below this margin. Deliberately smaller than the trigger delta
+	  (hysteresis) to avoid relay chatter right at the trigger point.
+
+config FAN_HUMIDITY_RELEASE_DELTA_X100
+	int "Humidity override release margin (x100 %RH)"
+	default 400
+	help
+	  Override releases once the humidity delta over baseline drops
+	  below this margin. Hysteresis counterpart to
+	  FAN_HUMIDITY_TRIGGER_DELTA_X100.
+
+config FAN_COOLDOWN_SECONDS
+	int "Post-override cooldown (seconds)"
+	default 120
+	help
+	  Minimum time the relay must stay OFF after an override release
+	  before it is allowed to re-trigger (schedule or override alike).
+
+config FAN_INITIAL_BASELINE_TEMP_X100
+	int "Initial temperature baseline (x100 degC)"
+	default 2200
+	help
+	  Baseline temperature used from boot until the first natural
+	  top-of-hour baseline reset occurs (the very first live reading may
+	  not represent a resting state). Fixed-point, x100 (2200 = 22.00 degC).
+
+config FAN_INITIAL_BASELINE_HUMIDITY_X100
+	int "Initial humidity baseline (x100 %RH)"
+	default 5000
+	help
+	  Baseline humidity used from boot until the first natural top-of-hour
+	  baseline reset occurs. Fixed-point, x100 (5000 = 50.00 %RH).
+
+config FAN_RELAY_GPIO_ACTIVE_LOW
+	bool "Relay GPIO is active-low"
+	default n
+	help
+	  SRD-05VDC-SL-C polarity varies by board revision/vendor — some
+	  trigger the relay coil with IN pulled LOW, others HIGH. Verify with
+	  a multimeter/continuity check on your specific module before
+	  flashing; this only flips the logical->physical mapping in
+	  software (relay.c), the devicetree pin itself is defined without
+	  a baked-in polarity assumption so this Kconfig is the single
+	  source of truth for polarity.
+
+source "Kconfig.zephyr"

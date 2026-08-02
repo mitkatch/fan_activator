@@ -1,0 +1,81 @@
+/*
+ * Device Tree Overlay for Seeed Studio XIAO nRF52840 — bsment_fan_01
+ *
+ * Configures:
+ * - I2C0 for BME280 env sensor — SAME pins/bus/address as the sibling
+ *   HVAC-Vibe sensor nodes (hvac-vibration-monitor/boards/xiao_ble.overlay):
+ *     SDA = D4 = P0.04
+ *     SCL = D5 = P0.05
+ *     bme280 @ 0x76
+ * - One GPIO output driving the SRD-05VDC-SL-C relay's IN pin, exposed to
+ *   the application via the "zephyr,user" node (see relay.c).
+ *
+ *   ASSUMPTION (flagged, not silently guessed): relay wired to D0 = P0.02,
+ *   the first free digital pin on the XIAO header not already claimed by
+ *   I2C0 (D4/D5), the onboard RGB LED (P0.06/P0.26/P0.30), or the battery
+ *   ADC (AIN7 = P0.31). If the relay is actually wired to a different pin,
+ *   change the psel/gpios lines below — nothing else in the firmware
+ *   depends on which physical pin this is.
+ *
+ *   Polarity (active-high vs active-low) is intentionally NOT baked in
+ *   here — see CONFIG_FAN_RELAY_GPIO_ACTIVE_LOW in Kconfig and relay.c.
+ *   This pin is declared plain active-high (flags = 0) and relay.c does
+ *   the logical->physical inversion in software so polarity can be
+ *   flipped with a single Kconfig option after bench-testing the module,
+ *   without touching devicetree.
+ */
+
+/* ──────────────────────────────────────────────
+ * I2C Configuration — identical to hvac-vibration-monitor/boards/xiao_ble.overlay
+ * D4 = P0.04 (SDA), D5 = P0.05 (SCL)
+ * ────────────────────────────────────────────── */
+&pinctrl {
+	i2c0_default: i2c0_default {
+		group1 {
+			psels = <NRF_PSEL(TWIM_SDA, 0, 4)>,
+				<NRF_PSEL(TWIM_SCL, 0, 5)>;
+		};
+	};
+
+	i2c0_sleep: i2c0_sleep {
+		group1 {
+			psels = <NRF_PSEL(TWIM_SDA, 0, 4)>,
+				<NRF_PSEL(TWIM_SCL, 0, 5)>;
+			low-power-enable;
+		};
+	};
+};
+
+&i2c0 {
+	compatible = "nordic,nrf-twim";
+	status = "okay";
+	clock-frequency = <I2C_BITRATE_STANDARD>;
+	pinctrl-0 = <&i2c0_default>;
+	pinctrl-1 = <&i2c0_sleep>;
+	pinctrl-names = "default", "sleep";
+
+	bme280: bme280@76 {
+		compatible = "bosch,bme280";
+		reg = <0x76>;
+		status = "okay";
+	};
+};
+
+/* ──────────────────────────────────────────────
+ * Relay GPIO — D0 = P0.02 (ASSUMED, see file header)
+ *
+ * "zephyr,user" is Zephyr's standard escape hatch for exposing an
+ * ad-hoc devicetree property to application code without inventing a
+ * custom compatible/binding — appropriate here since this is a single
+ * plain GPIO output, not a class of device Zephyr already models.
+ *
+ * No "gpios" initial-state flag is relied upon for the fail-safe-OFF
+ * requirement; relay.c explicitly drives the pin to its logical-OFF
+ * level as the first thing it does after gpio_pin_configure_dt(),
+ * before returning from relay_init().
+ * ────────────────────────────────────────────── */
+/ {
+	zephyr,user {
+		relay-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+	};
+};
