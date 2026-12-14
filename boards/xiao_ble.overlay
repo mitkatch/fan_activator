@@ -10,12 +10,17 @@
  * - One GPIO output driving the SRD-05VDC-SL-C relay's IN pin, exposed to
  *   the application via the "zephyr,user" node (see relay.c).
  *
- *   ASSUMPTION (flagged, not silently guessed): relay wired to D0 = P0.02,
- *   the first free digital pin on the XIAO header not already claimed by
- *   I2C0 (D4/D5), the onboard RGB LED (P0.06/P0.26/P0.30), or the battery
- *   ADC (AIN7 = P0.31). If the relay is actually wired to a different pin,
- *   change the psel/gpios lines below — nothing else in the firmware
- *   depends on which physical pin this is.
+ *   Relay wired to D1 = P0.03 (moved from the original D0 = P0.02
+ *   assumption during basement bring-up: P0.02 was found stuck at ~3.2V
+ *   regardless of commanded GPIO state — measured directly at the pin
+ *   with the wire fully disconnected, ruling out wiring/relay-side
+ *   causes — while the devicetree/pinctrl/Kconfig build itself audited
+ *   clean and no other node claims that pin, pointing to a damaged
+ *   P0.02 pad/pin on this specific board. D1 was chosen as the next
+ *   free digital pin, confirmed working via the same isolation test.
+ *   If the relay is ever moved to a different pin, change the psel/
+ *   gpios lines below — nothing else in the firmware depends on which
+ *   physical pin this is. Do not reuse P0.02 on this board.
  *
  *   Polarity (active-high vs active-low) is intentionally NOT baked in
  *   here — see CONFIG_FAN_RELAY_GPIO_ACTIVE_LOW in Kconfig and relay.c.
@@ -62,7 +67,7 @@
 };
 
 /* ──────────────────────────────────────────────
- * Relay GPIO — D0 = P0.02 (ASSUMED, see file header)
+ * Relay GPIO — D1 = P0.03 (see file header for why this isn't D0/P0.02).
  *
  * "zephyr,user" is Zephyr's standard escape hatch for exposing an
  * ad-hoc devicetree property to application code without inventing a
@@ -76,6 +81,6 @@
  * ────────────────────────────────────────────── */
 / {
 	zephyr,user {
-		relay-gpios = <&gpio0 2 GPIO_ACTIVE_HIGH>;
+		relay-gpios = <&gpio0 3 GPIO_ACTIVE_HIGH>;
 	};
 };
